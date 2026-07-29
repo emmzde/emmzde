@@ -4,8 +4,14 @@
 
 👋 Heyyyy!
 
-Trying to learn something new..
+I build small tools, learn by shipping, and keep the results here.
 
-### Currently learning
+### Stack
 
-`Python` · `Git` · `GitHub`
+`Python` · `asyncio` · `aiogram` · `Telegram Bot API`  
+`SQLite` · `Docker` · `Docker Compose`  
+`pytest` · `Ruff` · `Git` · `GitHub Actions`
+
+### Featured project
+
+**[call-you-bot](https://github.com/emmzde/call-you-bot)** — a Telegram mention notifier I first built as a trial project for a fandub team. It sends missed mentions to private messages and links users back to the original chat message.
