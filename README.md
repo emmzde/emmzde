@@ -19,7 +19,7 @@ I build software I want to exist. Mostly native apps that keep their data on the
   <source media="(max-width: 600px)" srcset="assets/index-light-narrow.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/index-dark-wide.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/index-light-wide.svg">
-  <img alt="Archive index: 001 GiveMeJob, 002 Kento, 003 Initial D: Extreme Stage RUS, 004 TrackJudge, 005 call-you-bot, plus upstream pull requests to anilibria-app and postcards-markup-tool" src="assets/index-dark-narrow.svg">
+  <img alt="Archive index: 001 GiveMeJob, 002 Kento, 003 Initial D: Extreme Stage RUS, 004 TrackJudge, 005 call-you-bot, plus upstream pull requests to anilibria-app" src="assets/index-dark-narrow.svg">
 </picture>
 
 ### 001 · [GiveMeJob](https://github.com/emmzde/GiveMeJob)
@@ -79,17 +79,11 @@ A Telegram bot that sends group mentions to private messages with a button back 
 
 ## upstream
 
-Merged pull requests in projects I don't maintain.
+Merged pull requests in a project I don't maintain.
 
 **[anilibria/anilibria-app](https://github.com/anilibria/anilibria-app)** · Android client for AniLibria
 - [#299](https://github.com/anilibria/anilibria-app/pull/299) restore playback speed after the player is recreated: the speed was saved, but never applied to the new ExoPlayer
 - [#302](https://github.com/anilibria/anilibria-app/pull/302) let debug builds run without private release-signing keys
-
-**[sysblok/postcards-markup-tool](https://github.com/sysblok/postcards-markup-tool)** · Django and TypeScript tool for digitizing and transcribing postcards
-- [#395](https://github.com/sysblok/postcards-markup-tool/pull/395) close user-list endpoints that exposed account data to anonymous and regular users, with a regression test
-- [#396](https://github.com/sysblok/postcards-markup-tool/pull/396), [#397](https://github.com/sysblok/postcards-markup-tool/pull/397) transcription languages in profiles and user statistics, without an N+1 query
-- [#398](https://github.com/sysblok/postcards-markup-tool/pull/398) city directory for moderators; a rename and its history record are written in one transaction
-- [#413](https://github.com/sysblok/postcards-markup-tool/pull/413) postcard statistics for a date range (open)
 
 ## toolbox
 
@@ -100,7 +94,7 @@ Only what the projects above actually use.
 | <samp>native & desktop</samp> | Rust · Tauri 2 · React + TypeScript · pywebview / WebView2 |
 | <samp>mobile</samp> | Kotlin · Jetpack Compose · Room · DataStore · WorkManager · NDK / JNI |
 | <samp>automation</samp> | Python · asyncio / aiogram · yt-dlp · FFmpeg |
-| <samp>data & storage</samp> | SQLite + FTS5 · Room migrations · PostgreSQL → SQLite export · Django REST Framework |
+| <samp>data & storage</samp> | SQLite + FTS5 · Room migrations · PostgreSQL → SQLite export |
 | <samp>formats & internals</samp> | ELF / SELF · AFS archives · DDS textures · bitmap fonts · xdelta3 / VCDIFF |
 | <samp>delivery</samp> | GitHub Actions · Docker · NSIS · Inno Setup · PyInstaller · SHA-256 checksums |
 

@@ -43,12 +43,6 @@
       "repo": "anilibria/anilibria-app",
       "kind": "android client",
       "stack": "kotlin"
-    },
-    {
-      "no": "u02",
-      "repo": "sysblok/postcards-markup-tool",
-      "kind": "digitization tool",
-      "stack": "django · typescript"
     }
   ]
 }

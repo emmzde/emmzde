@@ -319,13 +319,13 @@ def index_narrow(theme: str, state: dict) -> str:
 
 # ---------------------------------------------------------------- data
 
-def api(path: str) -> dict | None:
+def api(path: str, auth: bool = True) -> dict | None:
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "profile-index-builder",
     }
-    if token := os.environ.get("GITHUB_TOKEN"):
+    if auth and (token := os.environ.get("GITHUB_TOKEN")):
         headers["Authorization"] = f"Bearer {token}"
     last: Exception | None = None
     for attempt in range(4):
@@ -353,13 +353,16 @@ def collect(cfg: dict) -> dict:
             "tag": rel["tag_name"] if rel else None,
             "date": rel["published_at"][:7] if rel else None,
         })
-    # the search API refuses repositories outside the workflow token's reach,
-    # so walk the pull request list instead and filter by author
+    # Upstream data is public. The workflow token gets 422 from search and 404 from
+    # some orgs' endpoints, so these calls go out anonymously (60 req/h is plenty)
+    # and a missing repository is an error, not zero pull requests.
     upstream = []
     for e in cfg["upstream"]:
         merged = opened = 0
         for page in range(1, 51):
-            pulls = api(f"/repos/{e['repo']}/pulls?state=all&per_page=100&page={page}") or []
+            pulls = api(f"/repos/{e['repo']}/pulls?state=all&per_page=100&page={page}", auth=False)
+            if pulls is None:
+                raise SystemExit(f"{e['repo']}: pull request list not found")
             for pr in pulls:
                 if (pr.get("user") or {}).get("login", "").lower() != owner.lower():
                     continue
@@ -381,6 +384,12 @@ def main() -> None:
         data = {"entries": old["entries"], "upstream": old["upstream"]}
     else:
         data = collect(json.loads(CONFIG.read_text("utf-8")))
+        if old:
+            before = {u["repo"]: u["merged"] for u in old["upstream"]}
+            for u in data["upstream"]:
+                if u["merged"] < before.get(u["repo"], 0):
+                    raise SystemExit(f"{u['repo']}: merged count fell from {before[u['repo']]} "
+                                     f"to {u['merged']}, refusing to publish it")
     same = old and {"entries": old["entries"], "upstream": old["upstream"]} == data
     indexed = old["indexed"] if same else dt.datetime.now(dt.timezone.utc).date().isoformat()
     state = {"indexed": indexed, "rev": indexed[:7].replace("-", "."), **data}
