@@ -1,7 +1,7 @@
 <!-- README.md is generated from TEMPLATE.md by scripts/build.py: edit TEMPLATE.md -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/tile-dark.svg">
-  <img align="left" width="176" alt="emmzde: a small terminal, whoami, emil" src="assets/tile-light.svg">
+  <img align="left" width="148" alt="emmzde: a small terminal, whoami, emil" src="assets/tile-light.svg">
 </picture>
 
 ### hey
