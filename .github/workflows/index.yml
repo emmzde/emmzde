@@ -2,7 +2,7 @@ name: index
 
 on:
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: "17 6 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -33,19 +33,19 @@ jobs:
       - name: install fonttools
         run: python -m pip install --disable-pip-version-check fonttools==4.63.0
 
-      - name: render plates
+      - name: build readme and plates
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/build.py
 
       - name: commit if changed
         run: |
-          if git diff --quiet -- assets; then
+          if git diff --quiet -- assets README.md; then
             echo "nothing changed"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets
-          git commit -m "chore(index): rebuild archive index" -m "пересборка индекса архива"
+          git add assets README.md
+          git commit -m "chore(profile): rebuild from github data" -m "пересборка профиля по данным github"
           git push

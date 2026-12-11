@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Render the profile plates: hero and archive index, dark/light, wide/narrow.
+"""Build the whole profile: README.md plus the hero and index plates.
 
-Text is drawn from IBM Plex Mono outlines (scripts/fonts, SIL OFL 1.1), so the SVGs
-need no web fonts and render the same in every browser. Release tags and upstream PR
-counts come from the GitHub API. The "indexed" date moves only when that data
-changes, so a rerun with nothing new rewrites nothing.
+Nothing here needs editing on a release. Every public, non-fork repository of the
+owner that has at least one release becomes an archive entry; entries get an
+accession number in creation order and keep it. Merged pull requests to other
+people's public repositories show up as upstream. Hand-written copy (intro, pitches
+for the featured projects, labels) lives in scripts/profile.json.
+
+SVG text is drawn from IBM Plex Mono outlines (scripts/fonts, SIL OFL 1.1), so the
+plates need no web fonts. The "indexed" date moves only when the data changes, so a
+rerun with nothing new rewrites nothing.
 
 usage: python scripts/build.py [--offline]
   --offline  reuse assets/index.state.json instead of calling the API
@@ -27,7 +32,8 @@ from fontTools.ttLib import TTFont
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
 STATE = ASSETS / "index.state.json"
-CONFIG = ROOT / "scripts" / "index.json"
+CONFIG = ROOT / "scripts" / "profile.json"
+README = ROOT / "README.md"
 
 THEMES = {
     "dark": {
@@ -276,7 +282,7 @@ def index_wide(theme: str, state: dict) -> str:
         row(top, e, False)
         top += ROW
     p.text(M, H - 30, f"indexed {state['indexed']}", 10.5, "mute", track=.6)
-    p.text(W - M, H - 30, "rebuilt weekly from github release data", 10.5, "mute", track=.6, anchor="end")
+    p.text(W - M, H - 30, "rebuilt daily from github data", 10.5, "mute", track=.6, anchor="end")
     return p.svg()
 
 
@@ -313,13 +319,16 @@ def index_narrow(theme: str, state: dict) -> str:
         row(top, e, False)
         top += ROW
     p.text(M, H - 28, f"indexed {state['indexed']}", 10.5, "mute", track=.5)
-    p.text(W - M, H - 28, "weekly rebuild", 10.5, "mute", track=.5, anchor="end")
+    p.text(W - M, H - 28, "daily rebuild", 10.5, "mute", track=.5, anchor="end")
     return p.svg()
 
 
 # ---------------------------------------------------------------- data
 
-def api(path: str, auth: bool = True) -> dict | None:
+API = "https://api.github.com"
+
+
+def api(path: str, auth: bool = True) -> dict | list | None:
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -330,7 +339,7 @@ def api(path: str, auth: bool = True) -> dict | None:
     last: Exception | None = None
     for attempt in range(4):
         try:
-            req = urllib.request.Request("https://api.github.com" + path, headers=headers)
+            req = urllib.request.Request(API + path, headers=headers)
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
@@ -343,54 +352,182 @@ def api(path: str, auth: bool = True) -> dict | None:
     raise SystemExit(f"github api {path}: {last}")
 
 
-def collect(cfg: dict) -> dict:
-    owner = cfg["owner"]
-    entries = []
-    for e in cfg["entries"]:
-        rel = api(f"/repos/{owner}/{e['repo']}/releases/latest")
-        entries.append({
-            **e,
-            "tag": rel["tag_name"] if rel else None,
-            "date": rel["published_at"][:7] if rel else None,
-        })
-    # Upstream data is public. The workflow token gets 422 from search and 404 from
-    # some orgs' endpoints, so these calls go out anonymously (60 req/h is plenty)
-    # and a missing repository is an error, not zero pull requests.
-    upstream = []
-    for e in cfg["upstream"]:
-        merged = opened = 0
-        for page in range(1, 51):
-            pulls = api(f"/repos/{e['repo']}/pulls?state=all&per_page=100&page={page}", auth=False)
-            if pulls is None:
-                raise SystemExit(f"{e['repo']}: pull request list not found")
-            for pr in pulls:
-                if (pr.get("user") or {}).get("login", "").lower() != owner.lower():
-                    continue
-                merged += pr.get("merged_at") is not None
-                opened += pr.get("state") == "open"
-            if len(pulls) < 100:
-                break
-        else:
-            raise SystemExit(f"{e['repo']}: more than 5000 pull requests, raise the page limit")
-        upstream.append({**e, "name": e["repo"], "merged": merged, "open": opened})
-    return {"entries": entries, "upstream": upstream}
+def english(description: str | None) -> str:
+    """Repo descriptions are often 'english · русский'; keep the English half."""
+    text = (description or "").replace(" / ", " · ")
+    for part in text.split(" · "):
+        part = part.strip().rstrip(".")
+        if part and not any("Ѐ" <= ch <= "ӿ" for ch in part):
+            return part
+    return ""
 
+
+def owned_repos(owner: str) -> list[dict]:
+    # anonymous on purpose: only public repositories may reach the profile
+    repos, page = [], 1
+    while True:
+        batch = api(f"/users/{owner}/repos?type=owner&per_page=100&page={page}", auth=False)
+        if batch is None:
+            raise SystemExit(f"user {owner} not found")
+        repos += batch
+        if len(batch) < 100:
+            return repos
+        page += 1
+
+
+def upstream_counts(owner: str) -> dict[str, dict]:
+    # searched with the token (anonymous search is throttled hard on shared runners),
+    # then every repository is re-checked anonymously below, so a private repository
+    # the token happens to see can never reach the profile
+    counts: dict[str, dict] = {}
+    for key, state in (("merged", "is:merged"), ("open", "is:open")):
+        q = f"is:pr author:{owner} {state} -user:{owner}".replace(" ", "+").replace(":", "%3A")
+        found = api(f"/search/issues?q={q}&per_page=100")
+        if found is None or found.get("incomplete_results"):
+            raise SystemExit("pull request search came back incomplete, try again later")
+        for item in found["items"]:
+            repo = item["repository_url"].removeprefix(f"{API}/repos/")
+            counts.setdefault(repo, {"merged": 0, "open": 0})[key] += 1
+    return {repo: c for repo, c in counts.items() if api(f"/repos/{repo}", auth=False) is not None}
+
+
+def collect(cfg: dict, old: dict | None) -> dict:
+    owner = cfg["owner"]
+    skip = {owner, *cfg.get("exclude", [])}
+    numbers = dict((old or {}).get("numbers", {}))
+
+    entries = []
+    repos = [r for r in owned_repos(owner)
+             if not (r["fork"] or r["archived"] or r["private"] or r["name"] in skip)]
+    for r in sorted(repos, key=lambda r: r["created_at"]):
+        rel = api(f"/repos/{owner}/{r['name']}/releases/latest")
+        if not rel:
+            continue  # unreleased work stays out of the archive until it ships
+        if r["name"] not in numbers:
+            numbers[r["name"]] = f"{1 + max([int(n) for k, n in numbers.items() if '/' not in k] or [0]):03d}"
+        meta = cfg.get("labels", {}).get(r["name"], {})
+        entries.append({
+            "no": numbers[r["name"]],
+            "repo": r["name"],
+            "name": meta.get("name", r["name"]),
+            "kind": meta.get("kind", "project"),
+            "stack": meta.get("stack", (r.get("language") or "—").lower()),
+            "about": english(r.get("description")),
+            "tag": rel["tag_name"],
+            "date": rel["published_at"][:7],
+        })
+
+    counts = upstream_counts(owner)
+    if old:
+        for u in old.get("upstream", []):
+            now = counts.get(u["repo"], {}).get("merged", 0)
+            if now < u["merged"] and api(f"/repos/{u['repo']}", auth=False) is not None:
+                raise SystemExit(f"{u['repo']}: merged pull requests fell from {u['merged']} to {now}, "
+                                 "refusing to publish that")
+    upstream = []
+    for repo in sorted(counts, key=lambda k: (-counts[k]["merged"], k)):
+        if not counts[repo]["merged"]:
+            continue
+        if repo not in numbers:
+            numbers[repo] = f"u{1 + sum('/' in k for k in numbers):02d}"
+        meta = cfg.get("labels", {}).get(repo)
+        if meta is None:
+            info = api(f"/repos/{repo}", auth=False) or {}
+            meta = {"kind": "contribution", "stack": (info.get("language") or "—").lower()}
+        upstream.append({"no": numbers[repo], "repo": repo, "name": repo,
+                         "kind": meta["kind"], "stack": meta["stack"], **counts[repo]})
+    return {"numbers": numbers, "entries": entries, "upstream": upstream}
+
+
+# ---------------------------------------------------------------- readme
+
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def when(date: str) -> str:
+    year, month = date.split("-")
+    return f"{MONTHS[int(month) - 1]} {year}"
+
+
+def picture(name: str, alt: str) -> str:
+    return (
+        "<picture>\n"
+        f'  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/{name}-dark-narrow.svg">\n'
+        f'  <source media="(max-width: 600px)" srcset="assets/{name}-light-narrow.svg">\n'
+        f'  <source media="(prefers-color-scheme: dark)" srcset="assets/{name}-dark-wide.svg">\n'
+        f'  <source media="(prefers-color-scheme: light)" srcset="assets/{name}-light-wide.svg">\n'
+        f'  <img alt="{alt}" src="assets/{name}-dark-narrow.svg">\n'
+        "</picture>"
+    )
+
+
+def readme(cfg: dict, state: dict) -> str:
+    owner = cfg["owner"]
+    gh = f"https://github.com/{owner}"
+    by_repo = {e["repo"]: e for e in state["entries"]}
+    featured = [f["repo"] for f in cfg["featured"]]
+    index_alt = "Archive index: " + "; ".join(
+        f"{e['no']} {e['name']}" for e in state["entries"] + state["upstream"])
+
+    out = [
+        "<!-- generated by scripts/build.py from scripts/profile.json and GitHub data; edit those, not this file -->",
+        "<p>", picture("hero", "emmzde — personal software archive. software / systems / internals"), "</p>",
+        "",
+        cfg["intro"],
+        "",
+        '<samp><a href="#selected">selected</a> · <a href="#also">also</a> · '
+        f'<a href="{gh}">github</a> · <a href="{cfg["telegram"]}">telegram</a></samp>',
+        "",
+        picture("index", index_alt),
+        "",
+        "## selected",
+    ]
+    for f in cfg["featured"]:
+        e = by_repo.get(f["repo"])
+        url = f"{gh}/{f['repo']}"
+        title = f"{e['no']} · [{e['name']}]({url})" if e else f"[{f['repo']}]({url})"
+        out += ["", f"### {title}", "", f["pitch"], "", f'<img src="{f["image"]}" alt="{f["alt"]}">', ""]
+        if e:
+            out.append(f"<samp>{e['stack']} — {e['tag']}, {when(e['date'])} — "
+                       f'<a href="{url}/releases/latest">download</a></samp>')
+        else:
+            out.append(f'<samp><a href="{url}">source</a></samp>')
+
+    rest = [e for e in state["entries"] if e["repo"] not in featured]
+    if rest or state["upstream"]:
+        out += ["", "## also", ""]
+        for e in rest:
+            about = f" — {e['about']}" if e["about"] else ""
+            out.append(f"- **[{e['name']}]({gh}/{e['repo']})**{about} <samp>{e['tag']}</samp>")
+        for u in state["upstream"]:
+            prs = f"https://github.com/{u['repo']}/pulls?q=is%3Apr+author%3A{owner}+is%3Amerged"
+            n = u["merged"]
+            out.append(f"- **[{u['repo']}](https://github.com/{u['repo']})** — "
+                       f"[{n} merged pull request{'s' if n != 1 else ''}]({prs}) upstream")
+
+    width_ = max(len(label) for label, _ in cfg["toolbox"])
+    lines = [f"<samp>{(label + ' ' * (width_ - len(label))).replace(' ', '&nbsp;')}&nbsp;</samp> {tools}"
+             for label, tools in cfg["toolbox"]]
+    out += ["", "## toolbox", "", "<br>\n".join(lines), "",
+            "<br>", "",
+            f'<sub>This page rebuilds itself daily from GitHub data '
+            f'(<a href="{gh}/{owner}/blob/main/scripts/build.py">scripts/build.py</a>). '
+            "Type: IBM Plex Mono.</sub>", ""]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- main
 
 def main() -> None:
+    cfg = json.loads(CONFIG.read_text("utf-8"))
     old = json.loads(STATE.read_text("utf-8")) if STATE.exists() else None
     if "--offline" in sys.argv:
         if not old:
             raise SystemExit("--offline needs assets/index.state.json")
-        data = {"entries": old["entries"], "upstream": old["upstream"]}
+        data = {k: old[k] for k in ("numbers", "entries", "upstream")}
     else:
-        data = collect(json.loads(CONFIG.read_text("utf-8")))
-        if old:
-            before = {u["repo"]: u["merged"] for u in old["upstream"]}
-            for u in data["upstream"]:
-                if u["merged"] < before.get(u["repo"], 0):
-                    raise SystemExit(f"{u['repo']}: merged count fell from {before[u['repo']]} "
-                                     f"to {u['merged']}, refusing to publish it")
-    same = old and {"entries": old["entries"], "upstream": old["upstream"]} == data
+        data = collect(cfg, old)
+    same = bool(old) and {k: old.get(k) for k in data} == data
     indexed = old["indexed"] if same else dt.datetime.now(dt.timezone.utc).date().isoformat()
     state = {"indexed": indexed, "rev": indexed[:7].replace("-", "."), **data}
 
@@ -403,10 +540,11 @@ def main() -> None:
     }
     for pattern, render in outputs.items():
         for theme in THEMES:
-            out = ASSETS / pattern.format(t=theme)
-            out.write_text(render(theme, state), "utf-8", newline="\n")
+            (ASSETS / pattern.format(t=theme)).write_text(render(theme, state), "utf-8", newline="\n")
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
-    print(f"indexed {indexed} ({'unchanged' if same else 'updated'})")
+    README.write_text(readme(cfg, state), "utf-8", newline="\n")
+    print(f"indexed {indexed} ({'unchanged' if same else 'updated'}), "
+          f"{len(state['entries'])} entries, {len(state['upstream'])} upstream")
 
 
 if __name__ == "__main__":
