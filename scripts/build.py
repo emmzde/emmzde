@@ -19,7 +19,6 @@ import pathlib
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -354,13 +353,23 @@ def collect(cfg: dict) -> dict:
             "tag": rel["tag_name"] if rel else None,
             "date": rel["published_at"][:7] if rel else None,
         })
+    # the search API refuses repositories outside the workflow token's reach,
+    # so walk the pull request list instead and filter by author
     upstream = []
     for e in cfg["upstream"]:
-        counts = {}
-        for key, qual in (("merged", "is:merged"), ("open", "is:open")):
-            q = urllib.parse.quote(f"is:pr author:{owner} repo:{e['repo']} {qual}")
-            counts[key] = api(f"/search/issues?q={q}&per_page=1")["total_count"]
-        upstream.append({**e, "name": e["repo"], **counts})
+        merged = opened = 0
+        for page in range(1, 51):
+            pulls = api(f"/repos/{e['repo']}/pulls?state=all&per_page=100&page={page}") or []
+            for pr in pulls:
+                if (pr.get("user") or {}).get("login", "").lower() != owner.lower():
+                    continue
+                merged += pr.get("merged_at") is not None
+                opened += pr.get("state") == "open"
+            if len(pulls) < 100:
+                break
+        else:
+            raise SystemExit(f"{e['repo']}: more than 5000 pull requests, raise the page limit")
+        upstream.append({**e, "name": e["repo"], "merged": merged, "open": opened})
     return {"entries": entries, "upstream": upstream}
 
 
