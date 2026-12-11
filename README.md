@@ -14,7 +14,7 @@ Now and then I take an old game apart. [Initial D on the PS3](https://github.com
 
 <br clear="left">
 
-<samp><a href="https://t.me/hiraethsry">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
+<samp><a href="https://t.me/emmzde">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
 
 <details>
 <summary>projects</summary>
