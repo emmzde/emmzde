@@ -12,9 +12,9 @@ I build native apps that keep their data on the device: [GiveMeJob](https://gith
 
 Now and then I take an old game apart. [Initial D on the PS3](https://github.com/emmzde/Initial-D-Extreme-Stage-RUS) speaks Russian now.
 
-<samp><a href="https://t.me/hiraethsry">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
-
 <br clear="left">
+
+<samp><a href="https://t.me/hiraethsry">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
 
 #### stats
 
