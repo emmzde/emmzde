@@ -328,13 +328,13 @@ def index_narrow(theme: str, state: dict) -> str:
 API = "https://api.github.com"
 
 
-def api(path: str, auth: bool = True) -> dict | list | None:
+def api(path: str) -> dict | list | None:
     headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "profile-index-builder",
     }
-    if auth and (token := os.environ.get("GITHUB_TOKEN")):
+    if token := os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
     last: Exception | None = None
     for attempt in range(4):
@@ -362,11 +362,17 @@ def english(description: str | None) -> str:
     return ""
 
 
+def public_repo(full_name: str) -> dict | None:
+    """Repository metadata, or None if it is gone or private: only public work reaches the profile."""
+    info = api(f"/repos/{full_name}")
+    return info if info and not info.get("private") else None
+
+
 def owned_repos(owner: str) -> list[dict]:
-    # anonymous on purpose: only public repositories may reach the profile
+    # /users/:user/repos lists public repositories only; collect() filters "private" again anyway
     repos, page = [], 1
     while True:
-        batch = api(f"/users/{owner}/repos?type=owner&per_page=100&page={page}", auth=False)
+        batch = api(f"/users/{owner}/repos?type=owner&per_page=100&page={page}")
         if batch is None:
             raise SystemExit(f"user {owner} not found")
         repos += batch
@@ -376,9 +382,8 @@ def owned_repos(owner: str) -> list[dict]:
 
 
 def upstream_counts(owner: str) -> dict[str, dict]:
-    # searched with the token (anonymous search is throttled hard on shared runners),
-    # then every repository is re-checked anonymously below, so a private repository
-    # the token happens to see can never reach the profile
+    # a personal token also finds pull requests in private repositories,
+    # so every repository is checked with public_repo() before it counts
     counts: dict[str, dict] = {}
     for key, state in (("merged", "is:merged"), ("open", "is:open")):
         q = f"is:pr author:{owner} {state} -user:{owner}".replace(" ", "+").replace(":", "%3A")
@@ -388,7 +393,7 @@ def upstream_counts(owner: str) -> dict[str, dict]:
         for item in found["items"]:
             repo = item["repository_url"].removeprefix(f"{API}/repos/")
             counts.setdefault(repo, {"merged": 0, "open": 0})[key] += 1
-    return {repo: c for repo, c in counts.items() if api(f"/repos/{repo}", auth=False) is not None}
+    return {repo: c for repo, c in counts.items() if public_repo(repo)}
 
 
 def collect(cfg: dict, old: dict | None) -> dict:
@@ -421,7 +426,7 @@ def collect(cfg: dict, old: dict | None) -> dict:
     if old:
         for u in old.get("upstream", []):
             now = counts.get(u["repo"], {}).get("merged", 0)
-            if now < u["merged"] and api(f"/repos/{u['repo']}", auth=False) is not None:
+            if now < u["merged"] and public_repo(u["repo"]):
                 raise SystemExit(f"{u['repo']}: merged pull requests fell from {u['merged']} to {now}, "
                                  "refusing to publish that")
     upstream = []
@@ -432,7 +437,7 @@ def collect(cfg: dict, old: dict | None) -> dict:
             numbers[repo] = f"u{1 + sum('/' in k for k in numbers):02d}"
         meta = cfg.get("labels", {}).get(repo)
         if meta is None:
-            info = api(f"/repos/{repo}", auth=False) or {}
+            info = public_repo(repo) or {}
             meta = {"kind": "contribution", "stack": (info.get("language") or "—").lower()}
         upstream.append({"no": numbers[repo], "repo": repo, "name": repo,
                          "kind": meta["kind"], "stack": meta["stack"], **counts[repo]})
