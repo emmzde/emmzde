@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Render README.md from TEMPLATE.md with numbers pulled from the GitHub API.
 
-{{ stats }}     one sentence: releases, projects, pull requests merged elsewhere
 {{ projects }}  every public, non-fork repository with a release, newest release first,
                 described by its About text, plus repositories that merged my PRs
 
@@ -13,7 +12,6 @@ usage: GITHUB_TOKEN=... python scripts/build.py
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 import pathlib
@@ -24,8 +22,6 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OWNER = "emmzde"
 API = "https://api.github.com"
-MONTHS = ("January February March April May June July August "
-          "September October November December").split()
 
 
 def api(path: str):
@@ -66,10 +62,6 @@ def english(description: str | None) -> str:
     return ""
 
 
-def plural(n: int, word: str) -> str:
-    return f"**{n}** {word}{'' if n == 1 else 's'}"
-
-
 def projects() -> list[dict]:
     out, page = [], 1
     while True:
@@ -82,8 +74,7 @@ def projects() -> list[dict]:
             if releases:
                 latest = max(releases, key=lambda x: x["published_at"])
                 out.append({"name": r["name"], "about": english(r["description"]),
-                            "tag": latest["tag_name"], "at": latest["published_at"],
-                            "releases": len(releases)})
+                            "tag": latest["tag_name"], "at": latest["published_at"]})
         if len(batch) < 100:
             break
         page += 1
@@ -104,18 +95,7 @@ def upstream() -> dict[str, int]:
 
 
 def main() -> None:
-    user = api(f"/users/{OWNER}")
-    joined = dt.date.fromisoformat(user["created_at"][:10])
     work, merged = projects(), upstream()
-
-    sentence = (f"I joined GitHub in {MONTHS[joined.month - 1]} {joined.year}. Since then I've shipped "
-                f"{plural(sum(p['releases'] for p in work), 'release')} across "
-                f"{plural(len(work), 'project')}")
-    total = sum(merged.values())
-    if total:
-        others = "another project" if len(merged) == 1 else f"{len(merged)} other projects"
-        sentence += f" and had {plural(total, 'pull request')} merged into {others}"
-    sentence += "."
 
     lines = []
     for p in work:
@@ -128,9 +108,9 @@ def main() -> None:
                      f"[{n} merged pull request{'' if n == 1 else 's'}]({prs})")
 
     template = (ROOT / "TEMPLATE.md").read_text("utf-8")
-    readme = template.replace("{{ stats }}", sentence).replace("{{ projects }}", "\n".join(lines))
+    readme = template.replace("{{ projects }}", "\n".join(lines))
     (ROOT / "README.md").write_text(readme, "utf-8", newline="\n")
-    print(sentence)
+    print(f"{len(lines)} lines in projects")
 
 
 if __name__ == "__main__":

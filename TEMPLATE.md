@@ -16,10 +16,6 @@ Now and then I take an old game apart. [Initial D on the PS3](https://github.com
 
 <samp><a href="https://t.me/hiraethsry">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
 
-#### stats
-
-{{ stats }}
-
 <details>
 <summary>projects</summary>
 <br>

@@ -16,10 +16,6 @@ Now and then I take an old game apart. [Initial D on the PS3](https://github.com
 
 <samp><a href="https://t.me/hiraethsry">telegram</a> · <a href="https://github.com/emmzde?tab=repositories">repositories</a></samp>
 
-#### stats
-
-I joined GitHub in July 2026. Since then I've shipped **11** releases across **5** projects and had **2** pull requests merged into another project.
-
 <details>
 <summary>projects</summary>
 <br>
