@@ -1,3 +1,4 @@
+<p>
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/hero-dark-narrow.svg">
   <source media="(max-width: 600px)" srcset="assets/hero-light-narrow.svg">
@@ -5,6 +6,7 @@
   <source media="(prefers-color-scheme: light)" srcset="assets/hero-light-wide.svg">
   <img alt="emmzde — personal software archive. software / systems / internals" src="assets/hero-dark-narrow.svg">
 </picture>
+</p>
 
 I build software I want to exist. Mostly native apps that keep their data on the device, show how they arrive at a result, and don't ask for an account first. I like knowing what happens underneath: how the data is stored, what a file format really looks like, which code path runs before anything appears on screen.
 
