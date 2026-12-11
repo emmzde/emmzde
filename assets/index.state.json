@@ -1,0 +1,71 @@
+{
+  "indexed": "2026-12-11",
+  "rev": "2026.12",
+  "entries": [
+    {
+      "no": "001",
+      "repo": "GiveMeJob",
+      "name": "GiveMeJob",
+      "kind": "desktop app · windows",
+      "stack": "rust · tauri · sqlite",
+      "tag": "v1.1.0",
+      "date": "2026-11"
+    },
+    {
+      "no": "002",
+      "repo": "Kento",
+      "name": "Kento",
+      "kind": "android app",
+      "stack": "kotlin · compose · room",
+      "tag": "v0.6.0",
+      "date": "2026-11"
+    },
+    {
+      "no": "003",
+      "repo": "Initial-D-Extreme-Stage-RUS",
+      "name": "Initial D: ES / RUS",
+      "kind": "ps3 localization",
+      "stack": "python · xdelta3",
+      "tag": "v1.0",
+      "date": "2026-12"
+    },
+    {
+      "no": "004",
+      "repo": "track-judge",
+      "name": "TrackJudge",
+      "kind": "audio tool · windows",
+      "stack": "python · numpy · scipy",
+      "tag": "v1.3.0",
+      "date": "2026-11"
+    },
+    {
+      "no": "005",
+      "repo": "call-you-bot",
+      "name": "call-you-bot",
+      "kind": "telegram bot",
+      "stack": "python · aiogram",
+      "tag": "v2.1.0",
+      "date": "2026-08"
+    }
+  ],
+  "upstream": [
+    {
+      "no": "u01",
+      "repo": "anilibria/anilibria-app",
+      "kind": "android client",
+      "stack": "kotlin",
+      "name": "anilibria/anilibria-app",
+      "merged": 2,
+      "open": 0
+    },
+    {
+      "no": "u02",
+      "repo": "sysblok/postcards-markup-tool",
+      "kind": "digitization tool",
+      "stack": "django · typescript",
+      "name": "sysblok/postcards-markup-tool",
+      "merged": 4,
+      "open": 1
+    }
+  ]
+}
