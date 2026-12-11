@@ -64,8 +64,8 @@
       "kind": "digitization tool",
       "stack": "django · typescript",
       "name": "sysblok/postcards-markup-tool",
-      "merged": 4,
-      "open": 1
+      "merged": 0,
+      "open": 0
     }
   ]
 }
